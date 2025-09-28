@@ -1,5 +1,5 @@
-#import <RnVoicekitSpec/RnVoicekitSpec.h>
+#import <React/RCTEventEmitter.h>
+#import <React/RCTBridgeModule.h>
 
-@interface RnVoicekit : NSObject <NativeRnVoicekitSpec>
-
+@interface RnVoicekit : RCTEventEmitter <RCTBridgeModule>
 @end

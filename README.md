@@ -4,14 +4,11 @@ Voice to text
 
 ## Installation
 
-
 ```sh
 npm install react-native-rn-voicekit
 ```
 
-
 ## Usage
-
 
 ```js
 import { multiply } from 'react-native-rn-voicekit';
@@ -20,7 +17,6 @@ import { multiply } from 'react-native-rn-voicekit';
 
 const result = multiply(3, 7);
 ```
-
 
 ## Contributing
 
