@@ -32,6 +32,7 @@
     "!**/.*"
   ],
   "scripts": {
+    "build": "bob build",
     "example": "yarn workspace react-native-rn-voicekit-example",
     "test": "jest",
     "typecheck": "tsc",
