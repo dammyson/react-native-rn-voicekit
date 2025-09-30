@@ -33,6 +33,10 @@
 	</dict>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string></string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Need microphone access</string>
+	<key>NSSpeechRecognitionUsageDescription</key>
+	<string>Need speech recognition access</string>
 	<key>RCTNewArchEnabled</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
@@ -49,10 +53,5 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<false/>
-
-	<key>NSSpeechRecognitionUsageDescription</key>
-<string>Need speech recognition access</string>
-<key>NSMicrophoneUsageDescription</key>
-<string>Need microphone access</string>
 </dict>
 </plist>

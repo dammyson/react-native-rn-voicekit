@@ -11,8 +11,6 @@
 
 RCT_EXPORT_MODULE()
 
-#pragma mark - Events
-
 - (NSArray<NSString *> *)supportedEvents {
   return @[
     @"onSpeechStart",
@@ -23,32 +21,25 @@ RCT_EXPORT_MODULE()
   ];
 }
 
-#pragma mark - API
-
 RCT_EXPORT_METHOD(isAvailable:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 {
-#if TARGET_OS_SIMULATOR
-  resolve(@(NO));
-#else
-  resolve(@(YES));
-#endif
+  resolve(@([SFSpeechRecognizer class] != nil));
 }
 
 RCT_EXPORT_METHOD(start:(NSDictionary*)options
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 {
-#if TARGET_OS_SIMULATOR
-  [self sendEventWithName:@"onSpeechError"
-                     body:@{@"code": @"E_SIM",
-                            @"message": @"Speech recognition not supported in iOS Simulator"}];
-  resolve(nil);
-  return;
-#else
+  // Cancel previous task
+  if (_task) {
+    [_task cancel];
+    _task = nil;
+  }
+
   // Configure audio session
-  AVAudioSession *session = [AVAudioSession sharedInstance];
   NSError *sessionError = nil;
+  AVAudioSession *session = [AVAudioSession sharedInstance];
   [session setCategory:AVAudioSessionCategoryPlayAndRecord
            withOptions:AVAudioSessionCategoryOptionDuckOthers | AVAudioSessionCategoryOptionDefaultToSpeaker
                  error:&sessionError];
@@ -59,40 +50,51 @@ RCT_EXPORT_METHOD(start:(NSDictionary*)options
     return;
   }
 
-  _engine = [[AVAudioEngine alloc] init];
-  _request = [[SFSpeechAudioBufferRecognitionRequest alloc] init];
+  // Setup recognizer
   NSString *localeId = options[@"locale"] ?: @"en-US";
   _recognizer = [[SFSpeechRecognizer alloc] initWithLocale:[NSLocale localeWithLocaleIdentifier:localeId]];
+  if (!_recognizer) {
+    reject(@"E_RECOG", @"Recognizer not available for locale", nil);
+    return;
+  }
+
+  _request = [[SFSpeechAudioBufferRecognitionRequest alloc] init];
   _request.shouldReportPartialResults =
     options[@"partialResults"] ? [options[@"partialResults"] boolValue] : YES;
 
-  AVAudioInputNode* node = [_engine inputNode];
+  // Setup engine
+  _engine = [[AVAudioEngine alloc] init];
+  AVAudioInputNode *node = [_engine inputNode];
   [node removeTapOnBus:0];
   [node installTapOnBus:0
              bufferSize:1024
                  format:[node inputFormatForBus:0]
-                  block:^(AVAudioPCMBuffer* buffer, AVAudioTime* when) {
+                  block:^(AVAudioPCMBuffer *buffer, AVAudioTime *when) {
     [_request appendAudioPCMBuffer:buffer];
   }];
 
   [_engine prepare];
-  NSError* error;
+  NSError *error = nil;
   [_engine startAndReturnError:&error];
   if (error) {
-    reject(@"E_START", @"Engine error", error);
+    reject(@"E_START", @"Engine start error", error);
     return;
   }
 
   [self sendEventWithName:@"onSpeechStart" body:nil];
 
-  __weak typeof(self) weakSelf = self; // ✅ declare outside block
+  // ✅ Correct weakSelf placement
+  __weak RnVoicekit *weakSelf = self;
+
   _task = [_recognizer recognitionTaskWithRequest:_request
        resultHandler:^(SFSpeechRecognitionResult* result, NSError* err) {
     if (err) {
       [weakSelf sendEventWithName:@"onSpeechError"
-                             body:@{@"code": @"E_RECOG", @"message": err.localizedDescription}];
+                             body:@{@"code": @"E_RECOG",
+                                    @"message": err.localizedDescription ?: @"Unknown error"}];
       return;
     }
+
     if (result) {
       if (result.isFinal) {
         [weakSelf sendEventWithName:@"onSpeechResults"
@@ -106,13 +108,11 @@ RCT_EXPORT_METHOD(start:(NSDictionary*)options
   }];
 
   resolve(nil);
-#endif
 }
 
 RCT_EXPORT_METHOD(stop:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 {
-#if !TARGET_OS_SIMULATOR
   if (_request) {
     [_request endAudio];
   }
@@ -120,7 +120,6 @@ RCT_EXPORT_METHOD(stop:(RCTPromiseResolveBlock)resolve
     [_engine stop];
     [[_engine inputNode] removeTapOnBus:0];
   }
-#endif
   [self sendEventWithName:@"onSpeechEnd" body:nil];
   resolve(nil);
 }
@@ -128,15 +127,14 @@ RCT_EXPORT_METHOD(stop:(RCTPromiseResolveBlock)resolve
 RCT_EXPORT_METHOD(cancel:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 {
-#if !TARGET_OS_SIMULATOR
   if (_task) {
     [_task cancel];
+    _task = nil;
   }
   if (_engine && _engine.isRunning) {
     [_engine stop];
     [[_engine inputNode] removeTapOnBus:0];
   }
-#endif
   [self sendEventWithName:@"onSpeechEnd" body:nil];
   resolve(nil);
 }
